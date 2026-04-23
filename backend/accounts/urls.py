@@ -1,8 +1,7 @@
 from django.urls import path
 from .views import (
     RegisterView,
-    LoginView,
-    TokenRefreshView,
+    AuthentikLoginView,
     MeView,
     AddCoinView,
     UserDetailView,
@@ -11,8 +10,7 @@ from .views import (
 urlpatterns = [
     # Auth
     path("auth/register/", RegisterView.as_view(), name="accounts-register"),
-    path("auth/login/", LoginView.as_view(), name="accounts-login"),
-    path("auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    path("auth/login/", AuthentikLoginView.as_view(), name="login"),
 
     # ✅ Player (current user)
     path("auth/me/", MeView.as_view(), name="accounts-me"),

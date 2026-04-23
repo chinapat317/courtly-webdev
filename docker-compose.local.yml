@@ -1,7 +1,4 @@
 services:
-  # ────────────────────────────────────────────────
-  # 🗄️ Database (PostgreSQL)
-  # ────────────────────────────────────────────────
   db:
     image: postgres:16-alpine
     restart: unless-stopped
@@ -10,20 +7,19 @@ services:
     volumes:
       - courtly_pgdata:/var/lib/postgresql/data
     environment:
-      POSTGRES_DB: AppDB
-      POSTGRES_USER: Chinapat
-      POSTGRES_PASSWORD: Hangman
-      TZ: Asia/Bangkok
-      PGTZ: Asia/Bangkok
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      TZ: ${TZ}
+      PGTZ: ${PGTZ}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U Chinapat -d AppDB"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
+    networks:
+      - courtly
 
-  # ────────────────────────────────────────────────
-  # 🐍 Backend (Django)
-  # ────────────────────────────────────────────────
   backend:
     build:
       context: ./backend
@@ -43,28 +39,27 @@ services:
         python manage.py runserver 0.0.0.0:8000
       "
     environment:
-      # Django Settings
-      DJANGO_SECRET_KEY: 
-      DJANGO_DEBUG: True
-      DJANGO_ALLOWED_HOSTS: "*"
-      DJANGO_TIME_ZONE: "Asia/Bangkok"
-      # Database
-      POSTGRES_HOST: db
-      POSTGRES_DB: AppDB
-      POSTGRES_USER: Chinapat
-      POSTGRES_PASSWORD: Hangman
-      POSTGRES_PORT: 5432
-      POSTGRES_SSL_MODE: disable
-      # Digital Ocean Spaces (Images)
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
+      DJANGO_DEBUG: ${DJANGO_DEBUG}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS}
+      DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE}
+      POSTGRES_HOST: ${POSTGRES_HOST}
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_PORT: ${POSTGRES_PORT}
+      POSTGRES_SSL_MODE: ${POSTGRES_SSL_MODE}
       SPACES_KEY: ${SPACES_KEY}
       SPACES_SECRET: ${SPACES_SECRET}
       SPACES_REGION: ${SPACES_REGION}
       SPACES_ENDPOINT: ${SPACES_ENDPOINT}
       SPACES_BUCKET: ${SPACES_BUCKET}
+      AUTHENTIK_OIDC_CLIENT_ID: ${AUTHENTIK_OIDC_CLIENT_ID}
+      AUTHENTIK_OIDC_CLIENT_SECRET: ${AUTHENTIK_OIDC_CLIENT_SECRET}
+      AUTHENTIK_OIDC_SERVER_URL: ${AUTHENTIK_OIDC_SERVER_URL}
+    networks:
+      - courtly
 
-  # ────────────────────────────────────────────────
-  # 🔁 Scheduler: Auto Expire Slots & Bookings
-  # ────────────────────────────────────────────────
   scheduler:
     build:
       context: ./backend
@@ -77,7 +72,7 @@ services:
       - ./backend:/app
     command: >
       sh -c "
-        echo '⏳ Starting auto-expire scheduler...' &&
+        echo '⏳ Starting auto-expire scheduler.' &&
         while true; do
           python manage.py expire_slots;
           echo '✅ Checked expired slots at $(date)';
@@ -85,7 +80,6 @@ services:
         done
       "
     environment:
-      # Note: Scheduler needs DB access to run management commands
       DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY}
       DJANGO_DEBUG: ${DJANGO_DEBUG}
       DJANGO_TIME_ZONE: ${DJANGO_TIME_ZONE}
@@ -96,10 +90,9 @@ services:
       POSTGRES_PORT: ${POSTGRES_PORT}
       POSTGRES_SSL_MODE: ${POSTGRES_SSL_MODE}
       TZ: Asia/Bangkok
+    networks:
+      - courtly
 
-  # ────────────────────────────────────────────────
-  # ⚛️ Frontend (Next.js)
-  # ────────────────────────────────────────────────
   frontend:
     image: node:20-alpine
     working_dir: /app
@@ -116,23 +109,14 @@ services:
     environment:
       NEXT_PUBLIC_API_BASE_URL: ${NEXT_PUBLIC_API_BASE_URL}
       NEXT_PUBLIC_CLUB_ID: ${NEXT_PUBLIC_CLUB_ID}
-      # Standard Node settings
       NODE_ENV: development
-
-  # ────────────────────────────────────────────────
-  # 🌐 Reverse Proxy (Nginx - Local only)
-  # ────────────────────────────────────────────────
-  nginx:
-    image: nginx:alpine
-    restart: unless-stopped
-    ports:
-      - "80:80"
-    volumes:
-      - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
-    depends_on:
-      - backend
-      - frontend
+    networks:
+      - courtly
 
 volumes:
   courtly_pgdata:
   frontend_node_modules:
+
+networks:
+  courtly:
+    external: true

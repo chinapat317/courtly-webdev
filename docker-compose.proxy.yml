@@ -1,0 +1,17 @@
+services:
+  nginx:
+    image: nginx:alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+    volumes:
+      - ./nginx/nginx.local.conf:/etc/nginx/nginx.conf:ro
+    networks:
+      courtly:
+        aliases:
+          - auth.localhost
+
+networks:
+  courtly:
+    external: true
+    

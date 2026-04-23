@@ -11,3 +11,6 @@ Pillow
 django-storages>=1.14
 boto3>=1.34
 pytz
+django-allauth==65.16.1
+requests
+cryptography

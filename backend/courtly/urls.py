@@ -1,7 +1,6 @@
 from django.urls import path, include
 from django.contrib import admin
-from accounts.views import RegisterView, LoginView, MeView
-from rest_framework_simplejwt.views import TokenRefreshView
+from accounts.views import RegisterView, MeView, AuthentikLoginView
 from drf_spectacular.views import (
     SpectacularAPIView,
     SpectacularRedocView,
@@ -12,9 +11,11 @@ from django.conf import settings
 from django.conf.urls.static import static
 from rest_framework.renderers import JSONRenderer
 
+
 # Custom JSON schema view
 class SpectacularJSONAPIView(SpectacularAPIView):
     renderer_classes = [JSONRenderer]
+
 
 urlpatterns = [
     # ===== Core APIs =====
@@ -24,10 +25,12 @@ urlpatterns = [
     # ===== Admin =====
     path("admin/", admin.site.urls),
 
+    # ===== Authentik / allauth =====
+    path("accounts/", include("allauth.urls")),
+
     # ===== Auth =====
     path("api/auth/register/", RegisterView.as_view(), name="register"),
-    path("api/auth/login/", LoginView.as_view(), name="login"),
-    path("api/auth/token/refresh/", TokenRefreshView.as_view(), name="token-refresh"),
+    path("api/auth/login/", AuthentikLoginView.as_view(), name="login"),
     path("api/auth/me/", MeView.as_view(), name="me"),
     path("api/auth/", include("accounts.urls")),
 

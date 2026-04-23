@@ -32,22 +32,29 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.messages",
     "django.contrib.staticfiles",
+    "django.contrib.sites",
 
     # 3rd-party
     "rest_framework",
     "corsheaders",
-    "storages",  # ✅ ต้องอยู่ตรงนี้ (ก่อน Local apps)
+    "storages",
+    "drf_spectacular",
+
+    # allauth / OIDC
+    "allauth",
+    "allauth.account",
+    "allauth.socialaccount",
+    "allauth.socialaccount.providers.openid_connect",
 
     # Local apps
-    "accounts",   # Custom User
-    "core",       # Club, Court
-    "ops",        # BusinessHour, Closure, Maintenance, Audit
-    "booking",    # Slot, Booking, BookingSlot
-    "wallet",     # CoinLedger, TopupRequest
-
-    # OPENAPI DOCS
-    "drf_spectacular",
+    "accounts",
+    "core",
+    "ops",
+    "booking",
+    "wallet",
 ]
+
+SITE_ID = env.int("DJANGO_SITE_ID", default=1)
 
 # ===== Custom User =====
 AUTH_USER_MODEL = "accounts.User"
@@ -64,6 +71,7 @@ MIDDLEWARE = [
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
+    "allauth.account.middleware.AccountMiddleware",
 ]
 
 ROOT_URLCONF = "courtly.urls"
@@ -101,6 +109,57 @@ DATABASES = {
         "PORT": env("POSTGRES_PORT", default="5432"),
         "OPTIONS": {"sslmode": env("POSTGRES_SSL_MODE", default="require")},
         "CONN_MAX_AGE": 60,
+    }
+}
+
+# ============================================================
+# 🧩 Authentication
+# ============================================================
+AUTHENTICATION_BACKENDS = [
+    # Keep Django admin login working
+    "django.contrib.auth.backends.ModelBackend",
+    # Authentik OIDC for normal users
+    "allauth.account.auth_backends.AuthenticationBackend",
+]
+
+LOGIN_REDIRECT_URL = env("DJANGO_LOGIN_REDIRECT_URL", default="/")
+LOGOUT_REDIRECT_URL = env("DJANGO_LOGOUT_REDIRECT_URL", default="/")
+LOGIN_URL = env("DJANGO_LOGIN_URL", default="/login/")
+
+# allauth basic settings
+ACCOUNT_EMAIL_VERIFICATION = "none"
+ACCOUNT_LOGIN_METHODS = {"email"}
+ACCOUNT_SIGNUP_FIELDS = ["email*", "password1*", "password2*"]
+ACCOUNT_USERNAME_REQUIRED = False
+ACCOUNT_EMAIL_REQUIRED = True
+
+SOCIALACCOUNT_LOGIN_ON_GET = True
+SOCIALACCOUNT_AUTO_SIGNUP = True
+SOCIALACCOUNT_STORE_TOKENS = False
+SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
+
+# Authentik OIDC
+SOCIALACCOUNT_PROVIDERS = {
+    "openid_connect": {
+        "OAUTH_PKCE_ENABLED": True,
+        "APPS": [
+            {
+                "provider_id": "authentik",
+                "name": "Authentik",
+                "client_id": env("AUTHENTIK_OIDC_CLIENT_ID"),
+                "secret": env("AUTHENTIK_OIDC_CLIENT_SECRET"),
+                "settings": {
+                    # Example:
+                    # https://auth.example.com/application/o/courtly
+                    "server_url": env("AUTHENTIK_OIDC_SERVER_URL"),
+                    "fetch_userinfo": True,
+                    "oauth_pkce_enabled": True,
+                    "token_auth_method": "client_secret_basic",
+                    "scope": ["openid", "profile", "email"],
+                    "uid_field": "sub",
+                },
+            }
+        ],
     }
 }
 
@@ -186,20 +245,14 @@ AWS_STORAGE_BUCKET_NAME = env("SPACES_BUCKET", default="courtly-bucket")
 AWS_S3_REGION_NAME = env("SPACES_REGION", default="sgp1")
 AWS_S3_ENDPOINT_URL = env("SPACES_ENDPOINT", default="https://sgp1.digitaloceanspaces.com")
 
-# ✅ ใช้ DigitalOcean Spaces เป็น media storage หลัก
 DEFAULT_FILE_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
 AWS_DEFAULT_ACL = "public-read"
 
-# ✅ ใช้ URL ของ Spaces แทน /media/
 MEDIA_URL = f"{AWS_S3_ENDPOINT_URL}/{AWS_STORAGE_BUCKET_NAME}/"
-MEDIA_ROOT = BASE_DIR / "media"  # สำหรับ fallback เฉพาะ dev
+MEDIA_ROOT = BASE_DIR / "media"
 
 print(f"[Storage] Using DigitalOcean Spaces bucket: {AWS_STORAGE_BUCKET_NAME}")
 
-
-# ============================================================
-# ✅ Force import S3Boto3Storage for Django 5.2+
-# ============================================================
 try:
     from storages.backends.s3boto3 import S3Boto3Storage
     DEFAULT_FILE_STORAGE = "storages.backends.s3boto3.S3Boto3Storage"
